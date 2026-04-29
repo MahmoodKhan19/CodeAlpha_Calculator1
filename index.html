@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+  <title>NovaCalc | Modern Calculator</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      user-select: none; /* avoid unwanted text selection on buttons */
+    }
+
+    /* CSS Variables: Light + Dark Themes */
+    :root {
+      --bg-gradient-start: #eef2f7;
+      --bg-gradient-end: #d9e2ec;
+      --card-bg: rgba(255, 255, 255, 0.85);
+      --glass-blur: blur(12px);
+      --display-bg: #f8fafc;
+      --display-text: #0f172a;
+      --subdisplay-text: #475569;
+      --button-bg: #ffffff;
+      --button-text: #1e293b;
+      --operator-bg: #f1f5f9;
+      --operator-text: #0f3b5c;
+      --equal-bg: #4f46e5;
+      --equal-text: #ffffff;
+      --clear-bg: #fee2e2;
+      --clear-text: #b91c1c;
+      --delete-bg: #fff3e3;
+      --delete-text: #b45309;
+      --shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.02);
+      --border-light: 1px solid rgba(255, 255, 255, 0.5);
+      --history-bg: rgba(255, 255, 255, 0.7);
+      --history-border: #e2e8f0;
+      --scroll-thumb: #cbd5e1;
+    }
+
+    body.dark {
+      --bg-gradient-start: #0f172a;
+      --bg-gradient-end: #1e293b;
+      --card-bg: rgba(30, 41, 59, 0.85);
+      --display-bg: #1e293b;
+      --display-text: #f1f5f9;
+      --subdisplay-text: #94a3b8;
+      --button-bg: #334155;
+      --button-text: #e2e8f0;
+      --operator-bg: #2d3a4e;
+      --operator-text: #b9e2ff;
+      --equal-bg: #6366f1;
+      --equal-text: #ffffff;
+      --clear-bg: #451a1a;
+      --clear-text: #f87171;
+      --delete-bg: #422b1c;
+      --delete-text: #fdba74;
+      --shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+      --border-light: 1px solid rgba(255, 255, 255, 0.1);
+      --history-bg: rgba(30, 41, 59, 0.7);
+      --history-border: #334155;
+      --scroll-thumb: #475569;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+      background: linear-gradient(135deg, var(--bg-gradient-start), var(--bg-gradient-end));
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 1.5rem;
+      transition: background 0.3s ease, color 0.2s;
+    }
+
+    /* Main App Container */
+    .app-container {
+      max-width: 1200px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1.8rem;
+      justify-content: center;
+      align-items: flex-start;
+    }
+
+    /* Calculator Card */
+    .calculator {
+      flex: 2;
+      min-width: 280px;
+      max-width: 500px;
+      background: var(--card-bg);
+      backdrop-filter: var(--glass-blur);
+      border-radius: 3rem;
+      box-shadow: var(--shadow);
+      padding: 1.5rem;
+      transition: all 0.2s;
+      border: var(--border-light);
+    }
+
+    /* Header: theme toggle + title */
+    .calc-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1.5rem;
+    }
+
+    .calc-header h2 {
+      font-weight: 600;
+      font-size: 1.4rem;
+      letter-spacing: -0.3px;
+      background: linear-gradient(120deg, var(--display-text), #a5b4fc);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .theme-toggle {
+      background: var(--button-bg);
+      border: none;
+      border-radius: 3rem;
+      padding: 0.5rem 1rem;
+      font-size: 1.2rem;
+      cursor: pointer;
+      transition: 0.2s;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+      color: var(--button-text);
+    }
+
+    .theme-toggle:hover {
+      transform: scale(0.96);
+      background: var(--operator-bg);
+    }
+
+    /* Display Section */
+    .display {
+      background: var(--display-bg);
+      border-radius: 2rem;
+      padding: 1.2rem 1.5rem;
+      margin-bottom: 2rem;
+      word-wrap: break-word;
+      word-break: break-word;
+      text-align: right;
+      box-shadow: inset 0 2px 5px rgba(0,0,0,0.02), 0 5px 10px rgba(0,0,0,0.02);
+    }
+
+    .expression-preview {
+      min-height: 1.8rem;
+      font-size: 0.9rem;
+      color: var(--subdisplay-text);
+      margin-bottom: 0.5rem;
+      letter-spacing: 0.3px;
+      font-weight: 400;
+    }
+
+    .main-display {
+      font-size: 2.8rem;
+      font-weight: 600;
+      color: var(--display-text);
+      line-height: 1.2;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+
+    /* Buttons Grid */
+    .buttons-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.9rem;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 1.5rem;
+      font-weight: 500;
+      padding: 1rem 0;
+      border: none;
+      border-radius: 2rem;
+      background: var(--button-bg);
+      color: var(--button-text);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+      backdrop-filter: blur(4px);
+      letter-spacing: 0.5px;
+    }
+
+    button:active {
+      transform: scale(0.94);
+      transition: 0.05s;
+    }
+
+    /* Operator buttons */
+    .operator {
+      background: var(--operator-bg);
+      color: var(--operator-text);
+      font-weight: 600;
+    }
+
+    .clear-btn {
+      background: var(--clear-bg);
+      color: var(--clear-text);
+    }
+
+    .delete-btn {
+      background: var(--delete-bg);
+      color: var(--delete-text);
+    }
+
+    .equal-btn {
+      background: var(--equal-bg);
+      color: var(--equal-text);
+      box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
+    }
+
+    .digit {
+      font-weight: 600;
+    }
+
+    /* History Panel */
+    .history-panel {
+      flex: 1;
+      min-width: 230px;
+      background: var(--history-bg);
+      backdrop-filter: blur(8px);
+      border-radius: 2rem;
+      padding: 1.2rem;
+      box-shadow: var(--shadow);
+      border: var(--border-light);
+      max-height: 550px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .history-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 1rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 2px solid var(--history-border);
+    }
+
+    .history-header h3 {
+      font-size: 1.2rem;
+      font-weight: 500;
+      color: var(--display-text);
+    }
+
+    .clear-history {
+      background: none;
+      border: none;
+      font-size: 0.75rem;
+      color: var(--subdisplay-text);
+      cursor: pointer;
+      padding: 0.25rem 0.7rem;
+      border-radius: 2rem;
+      background: var(--button-bg);
+      transition: 0.2s;
+    }
+
+    .history-list {
+      list-style: none;
+      overflow-y: auto;
+      flex: 1;
+      padding-right: 0.3rem;
+    }
+
+    .history-list li {
+      background: rgba(255,255,255,0.1);
+      backdrop-filter: blur(4px);
+      margin-bottom: 0.7rem;
+      padding: 0.7rem 0.9rem;
+      border-radius: 1.2rem;
+      font-size: 0.85rem;
+      color: var(--display-text);
+      border-left: 3px solid var(--equal-bg);
+      word-break: break-word;
+      transition: 0.1s;
+    }
+
+    .history-list li:hover {
+      transform: translateX(3px);
+      background: rgba(255,255,255,0.2);
+    }
+
+    .history-list .history-item {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .history-expr {
+      font-weight: 500;
+      font-size: 0.8rem;
+      opacity: 0.9;
+    }
+
+    .history-result {
+      font-weight: 600;
+      font-size: 0.9rem;
+      margin-top: 0.2rem;
+      color: var(--equal-bg);
+    }
+
+    /* Scrollbar */
+    .history-list::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .history-list::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .history-list::-webkit-scrollbar-thumb {
+      background: var(--scroll-thumb);
+      border-radius: 10px;
+    }
+
+    /* responsive */
+    @media (max-width: 720px) {
+      body {
+        padding: 1rem;
+        align-items: flex-start;
+      }
+      .app-container {
+        flex-direction: column;
+        align-items: center;
+      }
+      .calculator {
+        width: 100%;
+        max-width: 480px;
+      }
+      .history-panel {
+        width: 100%;
+        max-width: 480px;
+      }
+      .main-display {
+        font-size: 2.2rem;
+      }
+      button {
+        font-size: 1.3rem;
+        padding: 0.8rem 0;
+      }
+    }
+
+    /* ripple effect style */
+    .btn-ripple {
+      position: relative;
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body>
+<div class="app-container">
+  <!-- Main Calculator -->
+  <div class="calculator">
+    <div class="calc-header">
+      <h2>✦ NovaCalc</h2>
+      <button class="theme-toggle" id="themeToggleBtn" aria-label="Light/Dark mode">🌓 Mode</button>
+    </div>
+
+    <!-- Display -->
+    <div class="display">
+      <div class="expression-preview" id="expressionPreview"></div>
+      <div class="main-display" id="mainDisplay">0</div>
+    </div>
+
+    <!-- Buttons Grid -->
+    <div class="buttons-grid">
+      <button class="clear-btn" data-action="clear">C</button>
+      <button class="delete-btn" data-action="delete">⌫</button>
+      <button class="operator" data-op="/">÷</button>
+      <button class="operator" data-op="*">×</button>
+
+      <button class="digit" data-digit="7">7</button>
+      <button class="digit" data-digit="8">8</button>
+      <button class="digit" data-digit="9">9</button>
+      <button class="operator" data-op="-">−</button>
+
+      <button class="digit" data-digit="4">4</button>
+      <button class="digit" data-digit="5">5</button>
+      <button class="digit" data-digit="6">6</button>
+      <button class="operator" data-op="+">+</button>
+
+      <button class="digit" data-digit="1">1</button>
+      <button class="digit" data-digit="2">2</button>
+      <button class="digit" data-digit="3">3</button>
+      <button class="equal-btn" data-action="equals">=</button>
+
+      <button class="digit" data-digit="0">0</button>
+      <button class="digit" data-digit=".">.</button>
+      <!-- spacer for symmetry but we use grid -->
+      <div></div>
+      <div></div>
+    </div>
+  </div>
+
+  <!-- History Panel -->
+  <div class="history-panel">
+    <div class="history-header">
+      <h3>📜 History</h3>
+      <button class="clear-history" id="clearHistoryBtn">Clear all</button>
+    </div>
+    <ul class="history-list" id="historyList">
+      <li style="opacity:0.7; text-align:center;">No calculations yet</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+  // ------------------------- Calculator Core Logic -------------------------
+  class CalculatorEngine {
+    constructor() {
+      this.previousOperand = null;   // string/number
+      this.currentOperand = "0";     // displayed current input
+      this.operation = null;          // +, -, *, /
+      this.waitingForOperand = false; // to track if next digit replaces current
+      this.errorFlag = false;
+    }
+
+    reset() {
+      this.previousOperand = null;
+      this.currentOperand = "0";
+      this.operation = null;
+      this.waitingForOperand = false;
+      this.errorFlag = false;
+    }
+
+    // Append digit or decimal point
+    appendDigit(digit) {
+      if (this.errorFlag) {
+        this.reset();
+      }
+      // If waitingForOperand -> replace current operand
+      if (this.waitingForOperand) {
+        this.currentOperand = digit;
+        this.waitingForOperand = false;
+        return;
+      }
+      // Prevent multiple decimals
+      if (digit === "." && this.currentOperand.includes(".")) return;
+      // Avoid leading multiple zeros
+      if (this.currentOperand === "0" && digit !== ".") {
+        this.currentOperand = digit;
+      } else {
+        this.currentOperand += digit;
+      }
+    }
+
+    // Delete last character
+    deleteLast() {
+      if (this.errorFlag) {
+        this.reset();
+        return;
+      }
+      if (this.waitingForOperand) return; // no active operand to delete
+      let curr = this.currentOperand;
+      if (curr.length === 1 || (curr.length === 2 && curr.startsWith("-"))) {
+        this.currentOperand = "0";
+      } else {
+        this.currentOperand = curr.slice(0, -1);
+        if (this.currentOperand === "") this.currentOperand = "0";
+      }
+    }
+
+    // Set operator (+,-,*,/)
+    setOperator(op) {
+      if (this.errorFlag) {
+        this.reset();
+      }
+      const currentVal = parseFloat(this.currentOperand);
+      // If no previous operand, store current and operation
+      if (this.previousOperand === null) {
+        if (!isNaN(currentVal)) {
+          this.previousOperand = currentVal;
+          this.operation = op;
+          this.waitingForOperand = true;
+        }
+        return;
+      }
+
+      // if previous operand exists and not waiting -> compute first (chained)
+      if (!this.waitingForOperand && this.previousOperand !== null) {
+        let result = this.evaluate(this.previousOperand, currentVal, this.operation);
+        if (result === "ERROR") {
+          this.errorFlag = true;
+          this.currentOperand = "Error";
+          this.previousOperand = null;
+          this.operation = null;
+          this.waitingForOperand = false;
+          return;
+        }
+        this.previousOperand = result;
+        this.currentOperand = String(result);
+        this.operation = op;
+        this.waitingForOperand = true;
+      } else {
+        // update operation even if same operator pressed multiple times
+        this.operation = op;
+        this.waitingForOperand = true;
+      }
+    }
+
+    evaluate(prev, current, op) {
+      if (isNaN(prev) || isNaN(current)) return "ERROR";
+      let computation;
+      switch (op) {
+        case "+": computation = prev + current; break;
+        case "-": computation = prev - current; break;
+        case "*": computation = prev * current; break;
+        case "/": 
+          if (current === 0) return "ERROR";
+          computation = prev / current;
+          break;
+        default: return current;
+      }
+      // Round to avoid floating glitches
+      return parseFloat(computation.toFixed(10));
+    }
+
+    // Equals operation
+    computeResult() {
+      if (this.errorFlag) return "ERROR";
+      if (this.operation === null || this.previousOperand === null || this.waitingForOperand) {
+        // nothing to compute if no pending op
+        return this.currentOperand;
+      }
+      const currentVal = parseFloat(this.currentOperand);
+      if (isNaN(currentVal)) return this.currentOperand;
+      const result = this.evaluate(this.previousOperand, currentVal, this.operation);
+      if (result === "ERROR") {
+        this.errorFlag = true;
+        this.currentOperand = "Error";
+        this.previousOperand = null;
+        this.operation = null;
+        this.waitingForOperand = false;
+        return "Error";
+      }
+      // build expression for history: prev op curr = result
+      const opSymbol = this.getOperatorSymbol(this.operation);
+      const exprStr = `${this.formatNumber(this.previousOperand)} ${opSymbol} ${this.formatNumber(currentVal)}`;
+      const finalRes = this.formatNumber(result);
+      
+      // Update state
+      this.currentOperand = String(result);
+      this.previousOperand = null;
+      this.operation = null;
+      this.waitingForOperand = true;
+      
+      return { expr: exprStr, result: finalRes }; // return extra data for history
+    }
+
+    getOperatorSymbol(op) {
+      if (op === "+") return "+";
+      if (op === "-") return "−";
+      if (op === "*") return "×";
+      if (op === "/") return "÷";
+      return op;
+    }
+
+    formatNumber(num) {
+      if (num === undefined || isNaN(num)) return "0";
+      // remove trailing .0 if integer
+      let parsed = parseFloat(num);
+      if (isNaN(parsed)) return "0";
+      if (Number.isInteger(parsed)) return parsed.toString();
+      // limit decimals
+      return parsed.toFixed(8).replace(/\.?0+$/, '');
+    }
+
+    // get current display value
+    getCurrentDisplay() {
+      if (this.errorFlag) return "Error";
+      if (this.currentOperand === undefined || this.currentOperand === null) return "0";
+      return this.currentOperand;
+    }
+
+    // get expression preview (secondary)
+    getExpressionPreview() {
+      if (this.errorFlag) return "⚠️ Error - press C";
+      let preview = "";
+      if (this.previousOperand !== null && this.operation) {
+        const opSym = this.getOperatorSymbol(this.operation);
+        preview = `${this.formatNumber(this.previousOperand)} ${opSym}`;
+        if (!this.waitingForOperand) preview += ` ${this.formatNumber(parseFloat(this.currentOperand))}`;
+        else preview += " ?";
+      } else if (this.waitingForOperand && this.operation && this.previousOperand !== null) {
+        preview = `${this.formatNumber(this.previousOperand)} ${this.getOperatorSymbol(this.operation)}`;
+      } else {
+        preview = "";
+      }
+      return preview;
+    }
+  }
+
+  // ------------------------- UI Controller -------------------------
+  const engine = new CalculatorEngine();
+  let historyEntries = []; // store { expr, result }
+
+  // DOM elements
+  const mainDisplayEl = document.getElementById("mainDisplay");
+  const expressionPreviewEl = document.getElementById("expressionPreview");
+  const historyListEl = document.getElementById("historyList");
+  const clearHistoryBtn = document.getElementById("clearHistoryBtn");
+  const themeToggle = document.getElementById("themeToggleBtn");
+
+  // Helper: Vibrate feedback (bonus)
+  function triggerHaptic() {
+    if (window.navigator && window.navigator.vibrate) {
+      window.navigator.vibrate(12);
+    }
+  }
+
+  // Update UI: main display + sub display
+  function updateDisplay() {
+    let currentVal = engine.getCurrentDisplay();
+    // if current is a number, format properly
+    if (!isNaN(parseFloat(currentVal)) && !engine.errorFlag) {
+      if (currentVal !== "Error") {
+        mainDisplayEl.innerText = engine.formatNumber(parseFloat(currentVal));
+      } else {
+        mainDisplayEl.innerText = "Error";
+      }
+    } else {
+      mainDisplayEl.innerText = currentVal === "Error" ? "Error" : currentVal;
+    }
+    const preview = engine.getExpressionPreview();
+    expressionPreviewEl.innerText = preview || " ";
+  }
+
+  // Update History UI from array
+  function renderHistory() {
+    if (!historyListEl) return;
+    if (historyEntries.length === 0) {
+      historyListEl.innerHTML = '<li style="opacity:0.6; text-align:center;">✨ No calculations yet</li>';
+      return;
+    }
+    const items = historyEntries.slice().reverse(); // newest last? show newest at bottom? better show newest at bottom but we reverse so top shows latest? Actually we want latest at top IMHO: keep reversed.
+    historyListEl.innerHTML = items.map(entry => `
+      <li>
+        <div class="history-item">
+          <span class="history-expr">${escapeHtml(entry.expr)}</span>
+          <span class="history-result">= ${escapeHtml(entry.result)}</span>
+        </div>
+      </li>
+    `).join('');
+  }
+
+  function addHistoryEntry(expr, result) {
+    historyEntries.unshift({ expr, result }); // newest first
+    if (historyEntries.length > 15) historyEntries.pop();
+    renderHistory();
+  }
+
+  function clearHistory() {
+    historyEntries = [];
+    renderHistory();
+  }
+
+  // Helper escape HTML
+  function escapeHtml(str) {
+    return str.replace(/[&<>]/g, function(m) {
+      if (m === '&') return '&amp;';
+      if (m === '<') return '&lt;';
+      if (m === '>') return '&gt;';
+      return m;
+    });
+  }
+
+  // Button click handlers
+  function handleDigit(digit) {
+    triggerHaptic();
+    engine.appendDigit(digit);
+    updateDisplay();
+  }
+
+  function handleOperator(op) {
+    triggerHaptic();
+    let mappedOp = op;
+    if (op === "×") mappedOp = "*";
+    if (op === "÷") mappedOp = "/";
+    if (op === "−") mappedOp = "-";
+    engine.setOperator(mappedOp);
+    updateDisplay();
+  }
+
+  function handleClear() {
+    triggerHaptic();
+    engine.reset();
+    updateDisplay();
+  }
+
+  function handleDelete() {
+    triggerHaptic();
+    engine.deleteLast();
+    updateDisplay();
+  }
+
+  function handleEquals() {
+    triggerHaptic();
+    const resultData = engine.computeResult();
+    if (resultData === "Error" || (typeof resultData === 'string' && resultData === "Error")) {
+      updateDisplay();
+      return;
+    }
+    if (resultData && typeof resultData === 'object' && resultData.expr) {
+      // valid calculation with history
+      addHistoryEntry(resultData.expr, resultData.result);
+    } else if (resultData !== undefined && typeof resultData !== 'object') {
+      // when no operation, but just same value? ignore adding empty history
+    }
+    updateDisplay();
+  }
+
+  // Setup event listeners for all buttons
+  function bindButtons() {
+    // digits and decimal
+    document.querySelectorAll(".digit").forEach(btn => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const digit = btn.getAttribute("data-digit");
+        if (digit !== null) handleDigit(digit);
+      });
+    });
+    // operators (data-op attribute)
+    document.querySelectorAll(".operator").forEach(btn => {
+      btn.addEventListener("click", (e) => {
+        const op = btn.getAttribute("data-op");
+        if (op) handleOperator(op);
+      });
+    });
+    // clear
+    const clearBtn = document.querySelector("[data-action='clear']");
+    if (clearBtn) clearBtn.addEventListener("click", () => handleClear());
+    // delete
+    const delBtn = document.querySelector("[data-action='delete']");
+    if (delBtn) delBtn.addEventListener("click", () => handleDelete());
+    // equals
+    const eqBtn = document.querySelector("[data-action='equals']");
+    if (eqBtn) eqBtn.addEventListener("click", () => handleEquals());
+  }
+
+  // ---------- Keyboard Support ----------
+  function onKeyboardEvent(event) {
+    const key = event.key;
+    // digits 0-9
+    if (/^[0-9]$/.test(key)) {
+      event.preventDefault();
+      handleDigit(key);
+    }
+    // decimal point
+    else if (key === ".") {
+      event.preventDefault();
+      handleDigit(".");
+    }
+    // operators
+    else if (key === "+") {
+      event.preventDefault();
+      handleOperator("+");
+    }
+    else if (key === "-") {
+      event.preventDefault();
+      handleOperator("−");
+    }
+    else if (key === "*") {
+      event.preventDefault();
+      handleOperator("×");
+    }
+    else if (key === "/") {
+      event.preventDefault();
+      handleOperator("÷");
+    }
+    // Enter for equals
+    else if (key === "Enter") {
+      event.preventDefault();
+      handleEquals();
+    }
+    // Backspace for delete
+    else if (key === "Backspace") {
+      event.preventDefault();
+      handleDelete();
+    }
+    // Escape or 'c' for clear
+    else if (key === "Escape" || key === "c" || key === "C") {
+      event.preventDefault();
+      handleClear();
+    }
+  }
+
+  // --------------------- Light / Dark Mode Toggle ---------------------
+  function initTheme() {
+    const savedTheme = localStorage.getItem("novaCalcTheme");
+    if (savedTheme === "dark") {
+      document.body.classList.add("dark");
+    } else {
+      document.body.classList.remove("dark");
+    }
+    if (themeToggle) {
+      themeToggle.addEventListener("click", () => {
+        document.body.classList.toggle("dark");
+        const isDark = document.body.classList.contains("dark");
+        localStorage.setItem("novaCalcTheme", isDark ? "dark" : "light");
+      });
+    }
+  }
+
+  // Clear history button event
+  if (clearHistoryBtn) {
+    clearHistoryBtn.addEventListener("click", () => {
+      triggerHaptic();
+      clearHistory();
+    });
+  }
+
+  // initial setup
+  function init() {
+    bindButtons();
+    updateDisplay();
+    renderHistory();
+    initTheme();
+    window.addEventListener("keydown", onKeyboardEvent);
+  }
+
+  init();
+</script>
+</body>
+</html>
